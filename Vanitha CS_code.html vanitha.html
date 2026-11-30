@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusDrive | Secure Cloud File Storage & Access Control</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        cloud: {
+                            900: '#050b14', // Deep cyber space
+                            800: '#0e1628', // Elevated dark panel
+                            700: '#1e293b', // Subdued borders
+                            accent: '#06b6d4', // Neon Cyan
+                            danger: '#f43f5e', // Rose Red
+                            success: '#10b981',// Emerald Green
+                            warning: '#f59e0b' // Amber
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #050b14; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+        
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .slide-in-right { animation: slideInRight 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+
+        .glow-border {
+            box-shadow: 0 0 25px rgba(6, 182, 212, 0.15), inset 0 0 15px rgba(6, 182, 212, 0.05);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+        }
+
+        .animate-float { animation: float 6s ease-in-out infinite; }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Animated Background Orbs */
+        .cyber-bg::before, .cyber-bg::after {
+            content: ''; position: fixed; border-radius: 50%; z-index: -1; filter: blur(120px); opacity: 0.15; pointer-events: none;
+        }
+        .cyber-bg::before {
+            width: 50vw; height: 50vw; background: #06b6d4; top: -20vh; left: -20vw; animation: float 12s infinite alternate;
+        }
+        .cyber-bg::after {
+            width: 40vw; height: 40vw; background: #10b981; bottom: -10vh; right: -10vw; animation: float 15s infinite alternate-reverse;
+        }
+        
+        /* Table Row Stagger Animations */
+        tbody tr { animation: fadeIn 0.3s ease-out forwards; opacity: 0; }
+        tbody tr:nth-child(1) { animation-delay: 0.05s; }
+        tbody tr:nth-child(2) { animation-delay: 0.10s; }
+        tbody tr:nth-child(3) { animation-delay: 0.15s; }
+        tbody tr:nth-child(4) { animation-delay: 0.20s; }
+        tbody tr:nth-child(5) { animation-delay: 0.25s; }
+        tbody tr:nth-child(n+6) { animation-delay: 0.30s; }
+    </style>
+</head>
+<body class="bg-cloud-900 text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-500/30 cyber-bg">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4"></div>
+
+    <!-- MFA / OTP Modal -->
+    <div id="mfa-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div class="bg-cloud-800 border border-slate-700 rounded-xl p-6 w-full max-w-xs shadow-2xl text-center glow-border animate-float">
+            <i class="fa-solid fa-mobile-screen-button text-3xl text-cyan-400 mb-4 animate-bounce"></i>
+            <h3 class="text-lg font-bold text-white mb-2">Two-Factor Auth</h3>
+            <p class="text-xs text-slate-400 mb-4">Enter OTP to verify identity.<br><span class="text-cyan-400 font-mono">(Demo: 123456)</span></p>
+            <input type="text" id="mfa-input" placeholder="000000" maxlength="6" class="w-full text-center tracking-[0.5em] font-mono text-xl py-2 bg-cloud-900 border border-slate-600 rounded-lg text-white outline-none focus:border-cyan-500 transition-colors mb-4">
+            <button onclick="verifyMFA()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 hover:scale-[1.02] text-white rounded-lg font-medium text-sm transition-all shadow-lg shadow-cyan-500/20">Verify & Login</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         VIEW 1: AUTHENTICATION (LOGIN & REGISTRATION)
+         ========================================================= -->
+    <section id="auth-view" class="flex-grow flex items-center justify-center p-4 slide-in-right">
+        <div class="bg-cloud-800/80 backdrop-blur-xl border border-slate-700 rounded-2xl w-full max-w-md p-8 shadow-2xl relative overflow-hidden glow-border animate-float">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-cyan-500/10 border border-cyan-500/30 mb-4 hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-cloud-lock text-2xl text-cyan-400"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white">Nexus<span class="text-cyan-500">Drive</span></h1>
+                <p class="text-sm text-slate-400 mt-1">Secure Storage & Access Control System</p>
+            </div>
+
+            <!-- Login/Register Toggle -->
+            <div class="flex p-1 bg-cloud-900/80 rounded-lg mb-6 border border-slate-700/50">
+                <button onclick="switchAuthTab('login')" id="tab-login" class="flex-1 py-1.5 text-sm font-medium rounded-md bg-slate-700 text-white shadow transition-all">Login</button>
+                <button onclick="switchAuthTab('register')" id="tab-register" class="flex-1 py-1.5 text-sm font-medium rounded-md text-slate-400 hover:text-white transition-all">Register</button>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4 fade-in">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Username</label>
+                    <div class="relative group">
+                        <i class="fa-solid fa-user absolute left-3 top-3 text-slate-500 text-sm group-focus-within:text-cyan-400 transition-colors"></i>
+                        <input type="text" id="login-user" required class="w-full pl-9 pr-3 py-2 bg-cloud-900 border border-slate-700 rounded-lg text-sm text-white focus:border-cyan-500 outline-none transition-colors">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Password</label>
+                    <div class="relative group">
+                        <i class="fa-solid fa-lock absolute left-3 top-3 text-slate-500 text-sm group-focus-within:text-cyan-400 transition-colors"></i>
+                        <input type="password" id="login-pass" required class="w-full pl-9 pr-3 py-2 bg-cloud-900 border border-slate-700 rounded-lg text-sm text-white focus:border-cyan-500 outline-none transition-colors">
+                    </div>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 hover:scale-[1.02] text-white rounded-lg font-medium text-sm transition-all mt-2 flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-right-to-bracket"></i> Secure Login
+                </button>
+                
+                <!-- Demo Credentials Helper -->
+                <div class="mt-4 p-3 bg-cloud-900/50 border border-slate-700 rounded-lg text-xs">
+                    <p class="text-slate-400 font-semibold mb-2 border-b border-slate-700 pb-1">Demo Accounts:</p>
+                    <div class="flex justify-between text-slate-300 font-mono mb-1 cursor-pointer hover:text-cyan-400 transition-colors" onclick="autoFill('admin', 'admin123')">
+                        <span>Admin</span><span>admin / admin123</span>
+                    </div>
+                    <div class="flex justify-between text-slate-300 font-mono mb-1 cursor-pointer hover:text-cyan-400 transition-colors" onclick="autoFill('user', 'user123')">
+                        <span>User</span><span>user / user123</span>
+                    </div>
+                    <div class="flex justify-between text-slate-300 font-mono cursor-pointer hover:text-cyan-400 transition-colors" onclick="autoFill('guest', 'guest123')">
+                        <span>Guest</span><span>guest / guest123</span>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Registration Form -->
+            <form id="register-form" onsubmit="handleRegister(event)" class="space-y-4 hidden fade-in">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Desired Username</label>
+                    <input type="text" id="reg-user" required class="w-full px-3 py-2 bg-cloud-900 border border-slate-700 rounded-lg text-sm text-white focus:border-cyan-500 outline-none transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Password (Will be SHA-256 Hashed)</label>
+                    <input type="password" id="reg-pass" required class="w-full px-3 py-2 bg-cloud-900 border border-slate-700 rounded-lg text-sm text-white focus:border-cyan-500 outline-none transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Role Assignment (For Demo)</label>
+                    <select id="reg-role" class="w-full px-3 py-2 bg-cloud-900 border border-slate-700 rounded-lg text-sm text-white focus:border-cyan-500 outline-none appearance-none transition-colors">
+                        <option value="user">Normal User (Upload/Download)</option>
+                        <option value="admin">Administrator (Full Access)</option>
+                        <option value="guest">Guest (Limited Download Only)</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-2.5 bg-cloud-success hover:bg-emerald-500 hover:scale-[1.02] text-white rounded-lg font-medium text-sm transition-all mt-2 flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-user-plus"></i> Register Account
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 2: MAIN CLOUD DASHBOARD
+         ========================================================= -->
+    <div id="dashboard-view" class="hidden flex-grow flex flex-col h-screen overflow-hidden slide-in-right">
+        
+        <!-- Top Navbar -->
+        <header class="h-14 bg-cloud-800/90 backdrop-blur-md border-b border-slate-700 flex items-center justify-between px-6 shrink-0">
+            <div class="flex items-center gap-2 hover:scale-105 transition-transform cursor-default">
+                <i class="fa-solid fa-cloud-lock text-cyan-500 text-xl drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]"></i>
+                <span class="font-bold text-white tracking-tight">NexusDrive</span>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <!-- User Profile Badge -->
+                <div class="flex items-center gap-3 bg-cloud-900 px-3 py-1.5 rounded-full border border-slate-700 hover:border-cyan-500/50 transition-colors">
+                    <div class="w-6 h-6 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 text-xs font-bold">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <span id="active-username" class="text-xs font-bold text-white leading-none">username</span>
+                        <span id="active-role" class="text-[10px] text-slate-400 uppercase tracking-wider leading-none mt-0.5">Role</span>
+                    </div>
+                </div>
+                <button onclick="handleLogout()" class="text-sm text-slate-400 hover:text-cloud-danger transition-colors" title="Secure Logout">
+                    <i class="fa-solid fa-power-off"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Layout Split -->
+        <div class="flex flex-grow overflow-hidden">
+            
+            <!-- Sidebar Navigation -->
+            <aside class="w-64 bg-cloud-800/50 backdrop-blur-sm border-r border-slate-700 flex flex-col py-4 shrink-0">
+                <nav class="space-y-2 px-3">
+                    <button onclick="switchDashTab('files')" id="nav-files" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 font-medium text-sm transition-all text-left hover:scale-[1.02]">
+                        <i class="fa-solid fa-folder-open w-5 text-center"></i> Cloud Storage
+                    </button>
+                    <button onclick="switchDashTab('logs')" id="nav-logs" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-white font-medium text-sm transition-all text-left hover:scale-[1.02]">
+                        <i class="fa-solid fa-list-check w-5 text-center"></i> Audit Logs
+                    </button>
+                    <button onclick="switchDashTab('alerts')" id="nav-alerts" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent text-slate-400 hover:bg-slate-700/50 hover:text-white font-medium text-sm transition-all text-left relative hover:scale-[1.02]">
+                        <i class="fa-solid fa-shield-halved w-5 text-center"></i> Security Alerts
+                        <span id="alert-badge" class="hidden absolute right-3 w-2 h-2 rounded-full bg-cloud-danger animate-pulse"></span>
+                    </button>
+                </nav>
+                
+                <div class="mt-auto px-4 pb-2">
+                    <div class="p-3 bg-cloud-900/80 rounded-lg border border-slate-700 hover:border-slate-600 transition-colors">
+                        <p class="text-xs text-slate-400 mb-2">Simulated Backend:</p>
+                        <div class="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                            <span>Storage</span>
+                            <span class="text-cyan-400">AWS S3 (Local)</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] font-mono text-slate-500 mt-1">
+                            <span>Cipher</span>
+                            <span class="text-emerald-400">AES-GCM-256</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Content Area -->
+            <main class="flex-grow bg-cloud-900/40 p-6 overflow-y-auto">
+                
+                <!-- TAB 1: File Storage -->
+                <div id="tab-content-files" class="space-y-6 fade-in h-full flex flex-col">
+                    <div class="flex justify-between items-center shrink-0">
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Secure Cloud Vault</h2>
+                            <p class="text-sm text-cyan-500/70">Upload and manage encrypted files.</p>
+                        </div>
+                        
+                        <!-- Upload Button (Hidden for Guests) -->
+                        <div id="upload-section" class="hidden group">
+                            <input type="file" id="file-input" class="hidden" onchange="handleFileUpload(event)">
+                            <button onclick="document.getElementById('file-input').click()" class="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-all shadow-[0_0_15px_rgba(6,182,212,0.3)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] hover:scale-105">
+                                <i class="fa-solid fa-cloud-arrow-up group-hover:-translate-y-1 transition-transform"></i> Upload Encrypted File
+                            </button>
+                            <p class="text-[10px] text-slate-500 mt-1 text-right">Demo limit: 500KB per file</p>
+                        </div>
+                    </div>
+
+                    <!-- Files Table -->
+                    <div class="bg-cloud-800/80 backdrop-blur-md border border-slate-700 rounded-xl flex-grow overflow-hidden flex flex-col shadow-xl">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-slate-300">
+                                <thead class="text-xs uppercase bg-cloud-900 border-b border-slate-700 text-slate-400">
+                                    <tr>
+                                        <th class="px-6 py-3">File Name</th>
+                                        <th class="px-6 py-3">Size</th>
+                                        <th class="px-6 py-3">Uploader</th>
+                                        <th class="px-6 py-3">Security</th>
+                                        <th class="px-6 py-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="files-table-body" class="divide-y divide-slate-700/50">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="empty-files" class="hidden flex-grow flex flex-col items-center justify-center p-10 text-slate-500">
+                            <i class="fa-regular fa-folder-open text-4xl mb-3"></i>
+                            <p class="font-medium text-sm">No files in the cloud vault.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Audit Logs -->
+                <div id="tab-content-logs" class="hidden space-y-6 fade-in h-full flex flex-col">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Activity / Access Logging</h2>
+                        <p class="text-sm text-slate-400">Immutable audit trail of system events.</p>
+                    </div>
+
+                    <div class="bg-cloud-800 border border-slate-700 rounded-xl flex-grow overflow-hidden flex flex-col">
+                        <div class="overflow-x-auto h-full overflow-y-auto">
+                            <table class="w-full text-left text-sm text-slate-300">
+                                <thead class="text-xs uppercase bg-cloud-900 border-b border-slate-700 text-slate-400 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-6 py-3">Timestamp</th>
+                                        <th class="px-6 py-3">User</th>
+                                        <th class="px-6 py-3">Action</th>
+                                        <th class="px-6 py-3">Status</th>
+                                        <th class="px-6 py-3">Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logs-table-body" class="divide-y divide-slate-700/50 font-mono text-xs">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: Security Alerts -->
+                <div id="tab-content-alerts" class="hidden space-y-6 fade-in">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-radar text-cloud-danger animate-pulse"></i> Security Monitoring
+                            </h2>
+                            <p class="text-sm text-slate-400">Automated threat detection and system alerts.</p>
+                        </div>
+                        <button onclick="clearAlerts()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded transition-colors">Clear Alerts</button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-cloud-800 border border-slate-700 p-4 rounded-xl">
+                            <p class="text-xs text-slate-400 font-medium">Total Logins</p>
+                            <p id="stat-logins" class="text-2xl font-bold text-white mt-1">0</p>
+                        </div>
+                        <div class="bg-cloud-800 border border-slate-700 p-4 rounded-xl">
+                            <p class="text-xs text-slate-400 font-medium">Failed Attempts</p>
+                            <p id="stat-fails" class="text-2xl font-bold text-cloud-danger mt-1">0</p>
+                        </div>
+                        <div class="bg-cloud-800 border border-slate-700 p-4 rounded-xl">
+                            <p class="text-xs text-slate-400 font-medium">System Status</p>
+                            <p id="stat-status" class="text-lg font-bold text-cloud-success mt-1">SECURE</p>
+                        </div>
+                    </div>
+
+                    <div id="alerts-container" class="space-y-3">
+                        <!-- Populated dynamically -->
+                    </div>
+                    <div id="empty-alerts" class="text-center py-10 text-slate-500 border border-dashed border-slate-700 rounded-xl">
+                        <i class="fa-solid fa-shield-check text-4xl mb-3 text-cloud-success"></i>
+                        <p class="font-medium text-sm">No security threats detected.</p>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: LOGIC & CRYPTOGRAPHY
+         ========================================================= -->
+    <script>
+        // --- 1. CORE STATE & DATABASE SIMULATION ---
+        const DB_KEY = 'nexus_cloud_v1';
+        let db = { users: [], files: [], logs: [], alerts: [] };
+        let currentUser = null;
+        let pendingLoginUser = null; // For MFA flow
+
+        // Initialize Local DB with Demo Data if empty
+        function initDB() {
+            const stored = localStorage.getItem(DB_KEY);
+            if (stored) {
+                db = JSON.parse(stored);
+            } else {
+                // Seed Demo Users (Hashes pre-calculated for 'admin123', 'user123', 'guest123')
+                // Real app generates these via Web Crypto. I will generate them asynchronously below.
+                db = { users: [], files: [], logs: [], alerts: [] };
+                seedDemoUsers();
+            }
+        }
+
+        async function seedDemoUsers() {
+            const adminHash = await hashString("admin123");
+            const userHash = await hashString("user123");
+            const guestHash = await hashString("guest123");
+
+            db.users = [
+                { id: 'u1', username: 'admin', passHash: adminHash, role: 'admin' },
+                { id: 'u2', username: 'user', passHash: userHash, role: 'user' },
+                { id: 'u3', username: 'guest', passHash: guestHash, role: 'guest' }
+            ];
+            saveDB();
+        }
+
+        function saveDB() {
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+        }
+
+        // --- 2. CRYPTOGRAPHY ENGINE (Web Crypto API) ---
+
+        // Hash passwords (SHA-256)
+        async function hashString(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Generate a random AES-GCM DEK (Data Encryption Key) for a file
+        async function generateDEK() {
+            return await crypto.subtle.generateKey(
+                { name: "AES-GCM", length: 256 },
+                true,
+                ["encrypt", "decrypt"]
+            );
+        }
+
+        // Encrypt File (Simulated Client-Side before Cloud Upload)
+        async function encryptFile(arrayBuffer) {
+            const key = await generateDEK();
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const ciphertextBuffer = await crypto.subtle.encrypt(
+                { name: "AES-GCM", iv: iv },
+                key,
+                arrayBuffer
+            );
+            
+            // Export key to store it alongside the file for this DEMO ONLY.
+            // In a real system, this DEK would be encrypted by user public keys (Envelope Encryption).
+            const rawKey = await crypto.subtle.exportKey("raw", key);
+            
+            return {
+                ciphertext: bufferToBase64(ciphertextBuffer),
+                iv: bufferToBase64(iv),
+                dek: bufferToBase64(rawKey) 
+            };
+        }
+
+        // Decrypt File (Simulated Client-Side after Cloud Download)
+        async function decryptFile(ciphertextB64, ivB64, dekB64) {
+            const keyBuffer = base64ToBuffer(dekB64);
+            const key = await crypto.subtle.importKey(
+                "raw", keyBuffer, { name: "AES-GCM" }, false, ["decrypt"]
+            );
+            const iv = new Uint8Array(base64ToBuffer(ivB64));
+            const ciphertext = base64ToBuffer(ciphertextB64);
+
+            return await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: iv },
+                key,
+                ciphertext
+            );
+        }
+
+        // Utils
+        function bufferToBase64(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.byteLength; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        function base64ToBuffer(base64) {
+            const binary = window.atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        // --- 3. AUTHENTICATION & ACCESS CONTROL ---
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value;
+            
+            const hash = await hashString(pass);
+            const foundUser = db.users.find(u => u.username === user);
+
+            if (foundUser && foundUser.passHash === hash) {
+                // Success - trigger MFA simulation
+                pendingLoginUser = foundUser;
+                document.getElementById('mfa-modal').classList.replace('hidden', 'flex');
+                document.getElementById('mfa-input').focus();
+            } else {
+                // Failure
+                logActivity('Login', 'Failed authentication attempt', 'FAILURE', user);
+                showToast('Invalid credentials.', 'error');
+                checkSecurityThreats();
+            }
+        }
+
+        function verifyMFA() {
+            const otp = document.getElementById('mfa-input').value;
+            if (otp === '123456') {
+                // Login complete
+                currentUser = pendingLoginUser;
+                pendingLoginUser = null;
+                document.getElementById('mfa-modal').classList.replace('flex', 'hidden');
+                
+                logActivity('Login', `User ${currentUser.username} logged in successfully`, 'SUCCESS', currentUser.username);
+                
+                // Init UI
+                document.getElementById('auth-view').classList.add('hidden');
+                document.getElementById('dashboard-view').classList.replace('hidden', 'flex');
+                document.getElementById('active-username').textContent = currentUser.username;
+                document.getElementById('active-role').textContent = currentUser.role;
+                
+                applyAccessControls();
+                switchDashTab('files');
+                showToast(`Welcome back, ${currentUser.username}`, 'success');
+            } else {
+                showToast('Invalid OTP.', 'error');
+                logActivity('MFA', 'Failed OTP verification', 'FAILURE', pendingLoginUser.username);
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const user = document.getElementById('reg-user').value.trim();
+            const pass = document.getElementById('reg-pass').value;
+            const role = document.getElementById('reg-role').value;
+
+            if (db.users.find(u => u.username === user)) {
+                showToast('Username already exists.', 'error');
+                return;
+            }
+
+            const hash = await hashString(pass);
+            const newUser = {
+                id: 'u_' + Date.now(),
+                username: user,
+                passHash: hash,
+                role: role
+            };
+
+            db.users.push(newUser);
+            saveDB();
+            logActivity('Registration', `New user registered: ${user} (${role})`, 'SUCCESS', user);
+            
+            showToast('Registration successful! Please login.', 'success');
+            switchAuthTab('login');
+            document.getElementById('register-form').reset();
+        }
+
+        function handleLogout() {
+            logActivity('Logout', `User ${currentUser.username} logged out`, 'SUCCESS', currentUser.username);
+            currentUser = null;
+            document.getElementById('dashboard-view').classList.replace('flex', 'hidden');
+            document.getElementById('auth-view').classList.remove('hidden');
+            document.getElementById('login-form').reset();
+            document.getElementById('mfa-input').value = '';
+            showToast('Logged out securely.', 'info');
+        }
+
+        // Apply Role-Based Access Control (RBAC) UI changes
+        function applyAccessControls() {
+            const role = currentUser.role;
+            const uploadSection = document.getElementById('upload-section');
+            const navLogs = document.getElementById('nav-logs');
+            const navAlerts = document.getElementById('nav-alerts');
+
+            // Admin: upload, download, delete, view logs/alerts
+            // User: upload, download
+            // Guest: limited download
+            
+            if (role === 'admin' || role === 'user') {
+                uploadSection.classList.remove('hidden');
+            } else {
+                uploadSection.classList.add('hidden'); // Guests cannot upload
+            }
+
+            if (role === 'admin') {
+                navLogs.style.display = 'flex';
+                navAlerts.style.display = 'flex';
+            } else {
+                navLogs.style.display = 'none'; // Only Admin views systemic logs
+                navAlerts.style.display = 'none';
+            }
+        }
+
+        function canDownload(file) {
+            // Admin can download all. User can download all. Guest can download public (simulate by allowing guest to download anything for demo, or restrict).
+            return true; // Simplified for demo: if you can see it, you can download it.
+        }
+
+        function canDelete(file) {
+            // Admin can delete all. User can delete own files. Guest cannot delete.
+            if (currentUser.role === 'admin') return true;
+            if (currentUser.role === 'user' && file.owner === currentUser.username) return true;
+            return false;
+        }
+
+
+        // --- 4. FILE OPERATIONS ---
+
+        async function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Demo restriction: Limit to 500KB to avoid localStorage overflow
+            if (file.size > 500 * 1024) {
+                showToast('Demo Limit: File must be under 500KB.', 'error');
+                return;
+            }
+
+            try {
+                showToast('Reading & Encrypting file...', 'info');
+                
+                const arrayBuffer = await file.arrayBuffer();
+                const encrypted = await encryptFile(arrayBuffer); // Client-side encryption
+
+                const newFile = {
+                    id: 'f_' + Date.now(),
+                    name: file.name,
+                    size: file.size,
+                    type: file.type || 'application/octet-stream',
+                    owner: currentUser.username,
+                    uploadedAt: new Date().toISOString(),
+                    // Stored Encrypted Data (Simulating S3)
+                    ciphertext: encrypted.ciphertext,
+                    iv: encrypted.iv,
+                    dek: encrypted.dek
+                };
+
+                db.files.push(newFile);
+                saveDB();
+                
+                logActivity('File Upload', `Uploaded and encrypted ${file.name}`, 'SUCCESS', currentUser.username);
+                showToast('File encrypted and uploaded to cloud.', 'success');
+                renderFiles();
+            } catch (err) {
+                console.error(err);
+                logActivity('File Upload', `Failed to encrypt/upload ${file.name}`, 'FAILURE', currentUser.username);
+                showToast('Encryption/Upload failed.', 'error');
+            }
+            
+            e.target.value = ''; // Reset input
+        }
+
+        async function downloadFile(fileId) {
+            const file = db.files.find(f => f.id === fileId);
+            if (!file) return;
+
+            if (!canDownload(file)) {
+                showToast('Access Denied: Insufficient permissions.', 'error');
+                logActivity('File Download', `Unauthorized download attempt: ${file.name}`, 'FAILURE', currentUser.username);
+                return;
+            }
+
+            try {
+                showToast('Decrypting file securely...', 'info');
+                
+                const decryptedBuffer = await decryptFile(file.ciphertext, file.iv, file.dek);
+                
+                // Create downloadable blob
+                const blob = new Blob([decryptedBuffer], { type: file.type });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = file.name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                logActivity('File Download', `Downloaded and decrypted ${file.name}`, 'SUCCESS', currentUser.username);
+                showToast('Download complete.', 'success');
+            } catch (err) {
+                console.error(err);
+                logActivity('File Download', `Decryption failed for ${file.name}`, 'FAILURE', currentUser.username);
+                showToast('Decryption failed. File may be corrupted.', 'error');
+            }
+        }
+
+        function deleteFile(fileId) {
+            const file = db.files.find(f => f.id === fileId);
+            if (!file) return;
+
+            if (!canDelete(file)) {
+                showToast('Access Denied: You cannot delete this file.', 'error');
+                logActivity('File Deletion', `Unauthorized delete attempt: ${file.name}`, 'FAILURE', currentUser.username);
+                return;
+            }
+
+            db.files = db.files.filter(f => f.id !== fileId);
+            saveDB();
+            logActivity('File Deletion', `Deleted file ${file.name} permanently`, 'SUCCESS', currentUser.username);
+            showToast('File deleted from cloud.', 'info');
+            renderFiles();
+        }
+
+        // --- 5. LOGGING & SECURITY MONITORING ---
+
+        function logActivity(action, details, status, user = 'SYSTEM') {
+            const logEntry = {
+                id: 'l_' + Date.now(),
+                timestamp: new Date().toISOString(),
+                user: user,
+                action: action,
+                status: status,
+                details: details
+            };
+            db.logs.unshift(logEntry); // Add to beginning
+            // Keep only last 100 logs to save space
+            if(db.logs.length > 100) db.logs.pop(); 
+            saveDB();
+            if(currentUser && currentUser.role === 'admin') renderLogs();
+        }
+
+        function checkSecurityThreats() {
+            // Monitor suspicious activities: e.g., 3 failed logins within 5 mins
+            const fiveMinsAgo = new Date(Date.now() - 5 * 60000).toISOString();
+            const recentFailures = db.logs.filter(l => l.action === 'Login' && l.status === 'FAILURE' && l.timestamp > fiveMinsAgo);
+            
+            if (recentFailures.length >= 3) {
+                const threat = {
+                    id: 'a_' + Date.now(),
+                    timestamp: new Date().toISOString(),
+                    type: 'Brute Force Attempt',
+                    message: `Detected ${recentFailures.length} failed login attempts in the last 5 minutes.`,
+                    severity: 'HIGH'
+                };
+                // Avoid duplicate alerts for the same burst
+                const lastAlert = db.alerts[0];
+                if (!lastAlert || lastAlert.type !== 'Brute Force Attempt' || (Date.now() - new Date(lastAlert.timestamp).getTime() > 60000)) {
+                    db.alerts.unshift(threat);
+                    saveDB();
+                    updateAlertBadge();
+                    if(currentUser && currentUser.role === 'admin') renderAlerts();
+                }
+            }
+        }
+
+        function updateAlertBadge() {
+            const badge = document.getElementById('alert-badge');
+            if (db.alerts.length > 0) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function clearAlerts() {
+            db.alerts = [];
+            saveDB();
+            renderAlerts();
+            updateAlertBadge();
+            showToast('Security alerts cleared.', 'info');
+        }
+
+
+        // --- 6. UI RENDERING & TAB MANAGEMENT ---
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatDate(isoStr) {
+            const date = new Date(isoStr);
+            return date.toLocaleString();
+        }
+
+        function renderFiles() {
+            const tbody = document.getElementById('files-table-body');
+            const emptyState = document.getElementById('empty-files');
+            
+            if (db.files.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.parentElement.querySelector('table').classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.parentElement.querySelector('table').classList.remove('hidden');
+
+            tbody.innerHTML = db.files.map(file => {
+                const actionDelete = canDelete(file) ? 
+                    `<button onclick="deleteFile('${file.id}')" class="text-cloud-danger hover:text-red-400 hover:bg-red-500/10 p-1.5 rounded transition-all hover:scale-110" title="Delete"><i class="fa-solid fa-trash-can"></i></button>` : 
+                    '';
+                const actionDownload = canDownload(file) ?
+                    `<button onclick="downloadFile('${file.id}')" class="text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 p-1.5 rounded transition-all hover:scale-110" title="Decrypt & Download"><i class="fa-solid fa-cloud-arrow-down"></i></button>` :
+                    '';
+
+                return `
+                <tr class="hover:bg-slate-700/40 transition-colors border-b border-slate-700/30 last:border-0">
+                    <td class="px-6 py-4 font-medium flex items-center gap-3">
+                        <i class="fa-solid fa-file-shield text-cyan-500/70 text-lg"></i> ${escapeHTML(file.name)}
+                    </td>
+                    <td class="px-6 py-4 text-slate-400">${formatBytes(file.size)}</td>
+                    <td class="px-6 py-4">
+                        <span class="bg-slate-700/80 px-2.5 py-1 rounded text-[11px] font-medium border border-slate-600">${escapeHTML(file.owner)}</span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="text-emerald-400 text-[10px] border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 rounded-full whitespace-nowrap"><i class="fa-solid fa-lock text-[9px] mr-1"></i> AES-GCM</span>
+                    </td>
+                    <td class="px-6 py-4 text-right space-x-2">
+                        ${actionDownload}
+                        ${actionDelete}
+                    </td>
+                </tr>
+            `}).join('');
+        }
+
+        function renderLogs() {
+            const tbody = document.getElementById('logs-table-body');
+            tbody.innerHTML = db.logs.map(log => {
+                const statusColor = log.status === 'SUCCESS' ? 'text-emerald-400' : 'text-cloud-danger';
+                return `
+                <tr class="hover:bg-slate-700/20 transition-colors">
+                    <td class="px-6 py-2 whitespace-nowrap text-[11px] text-slate-500">${formatDate(log.timestamp)}</td>
+                    <td class="px-6 py-2">${escapeHTML(log.user)}</td>
+                    <td class="px-6 py-2">${escapeHTML(log.action)}</td>
+                    <td class="px-6 py-2 font-bold ${statusColor}">${log.status}</td>
+                    <td class="px-6 py-2 text-slate-400">${escapeHTML(log.details)}</td>
+                </tr>
+            `}).join('');
+        }
+
+        function renderAlerts() {
+            const container = document.getElementById('alerts-container');
+            const emptyState = document.getElementById('empty-alerts');
+            
+            // Update Top Stats
+            const totalLogins = db.logs.filter(l => l.action === 'Login').length;
+            const failedLogins = db.logs.filter(l => l.action === 'Login' && l.status === 'FAILURE').length;
+            document.getElementById('stat-logins').textContent = totalLogins;
+            document.getElementById('stat-fails').textContent = failedLogins;
+            
+            const statusEl = document.getElementById('stat-status');
+            if (db.alerts.length > 0) {
+                statusEl.textContent = 'AT RISK';
+                statusEl.className = 'text-lg font-bold text-cloud-danger mt-1 animate-pulse';
+            } else {
+                statusEl.textContent = 'SECURE';
+                statusEl.className = 'text-lg font-bold text-cloud-success mt-1';
+            }
+
+            // Render Cards
+            if (db.alerts.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            container.innerHTML = db.alerts.map(alert => `
+                <div class="bg-cloud-danger/10 border border-cloud-danger/30 rounded-xl p-4 flex gap-4 items-start">
+                    <div class="p-2 bg-cloud-danger/20 rounded-lg text-cloud-danger">
+                        <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-red-400 text-sm">${escapeHTML(alert.type)}</h4>
+                        <p class="text-xs text-red-200 mt-1">${escapeHTML(alert.message)}</p>
+                        <p class="text-[10px] text-red-400/70 mt-2 font-mono">${formatDate(alert.timestamp)}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Tab Switching Logic
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+            const btnLogin = document.getElementById('tab-login');
+            const btnReg = document.getElementById('tab-register');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                btnLogin.className = 'flex-1 py-1.5 text-sm font-medium rounded-md bg-slate-700 text-white shadow transition-all';
+                btnReg.className = 'flex-1 py-1.5 text-sm font-medium rounded-md text-slate-400 hover:text-white transition-all';
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                btnReg.className = 'flex-1 py-1.5 text-sm font-medium rounded-md bg-slate-700 text-white shadow transition-all';
+                btnLogin.className = 'flex-1 py-1.5 text-sm font-medium rounded-md text-slate-400 hover:text-white transition-all';
+            }
+        }
+
+        function switchDashTab(tab) {
+            const tabs = ['files', 'logs', 'alerts'];
+            tabs.forEach(t => {
+                // Content
+                document.getElementById(`tab-content-${t}`).classList.add('hidden');
+                // Nav buttons
+                const btn = document.getElementById(`nav-${t}`);
+                if (btn) {
+                    btn.classList.remove('bg-cyan-500/10', 'text-cyan-400', 'border-cyan-500/30');
+                    btn.classList.add('text-slate-400', 'border-transparent');
+                }
+            });
+
+            // Activate Target
+            document.getElementById(`tab-content-${tab}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tab}`);
+            activeBtn.classList.remove('text-slate-400', 'border-transparent');
+            activeBtn.classList.add('bg-cyan-500/10', 'text-cyan-400', 'border-cyan-500/30');
+
+            if (tab === 'files') renderFiles();
+            if (tab === 'logs') renderLogs();
+            if (tab === 'alerts') renderAlerts();
+        }
+
+        // Toast Notification System
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200 shadow-[0_0_15px_rgba(16,185,129,0.2)]',
+                error: 'bg-red-950/90 border-red-500/50 text-red-200 shadow-[0_0_15px_rgba(244,63,94,0.2)]',
+                info: 'bg-cyan-950/90 border-cyan-500/50 text-cyan-200 shadow-[0_0_15px_rgba(6,182,212,0.2)]'
+            };
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-triangle-exclamation',
+                info: 'fa-info-circle'
+            };
+
+            toast.className = `flex items-center gap-3 px-4 py-3 rounded-lg border backdrop-blur-md shadow-xl text-xs font-medium transform transition-all duration-300 translate-y-[-10px] opacity-0 ${styles[type]}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-base"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-[-10px]', 'opacity-0'));
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function autoFill(user, pass) {
+            document.getElementById('login-user').value = user;
+            document.getElementById('login-pass').value = pass;
+        }
+
+        function escapeHTML(str) {
+            if(!str) return '';
+            return str.toString().replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // Initialize App
+        window.onload = () => {
+            initDB();
+            updateAlertBadge();
+        };
+
+    </script>
+</body>
+</html>
